@@ -128,7 +128,7 @@ export function moveSteps(
   if (!options.alreadyOpen && !options.refused)
     steps.push(
       {
-        argv: ['herdr', 'pane', 'process-info', 'w2:p1'],
+        argv: ['herdr', 'pane', 'process-info', '--pane', 'w2:p1'],
         result: {
           process_info: {
             shell_pid: 100,

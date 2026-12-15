@@ -187,7 +187,10 @@ export class Herdr {
     id: string,
     signal: AbortSignal,
   ): Promise<string | undefined> {
-    const result = await this.call(['pane', 'process-info', id], signal)
+    const result = await this.call(
+      ['pane', 'process-info', '--pane', id],
+      signal,
+    )
     const info = object(result.process_info)
     const processes =
       info.foreground_processes === undefined
