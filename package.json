@@ -1,0 +1,24 @@
+{
+  "name": "omp-herdr-worktrees",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Herdr-aware worktree integration for omp",
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/bun": "1.4.5",
+    "eslint": "10.17.0",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0"
+  }
+}
