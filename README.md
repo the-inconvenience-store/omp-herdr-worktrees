@@ -41,6 +41,10 @@ existing target workspace keeps its panes. A new target's initial shell is
 removed after the agent arrives, if it is still an idle shell. When necessary, a shell remains in the original
 workspace so moving its last pane does not remove that checkout from the UI.
 
+The plugin reports the session's cwd to the terminal so Herdr's automatic branch
+label follows the actual checkout. This also repairs stale cwd metadata when a
+moved session starts again; no manual workspace naming is required.
+
 ### Boundaries
 
 - Native `auto` selects ovnfs when its executable is available. Herdr cannot group

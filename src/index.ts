@@ -5,7 +5,10 @@ import type {
   InputEventResult,
   MessageEndEvent,
 } from '@oh-my-pi/pi-coding-agent'
+import * as fs from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { lookup } from '@oh-my-pi/pi-coding-agent/config/registry'
+import { terminalOutputFd } from '@oh-my-pi/pi-utils'
 import { Herdr, type Handoff } from './herdr.ts'
 
 interface Intent {
@@ -45,6 +48,21 @@ function requireGitBackend(pi: ExtensionAPI): void {
       'Native /wt would use ovnfs, which Herdr cannot group as a linked Git worktree. Choose a Git isolation backend in /settings or use /wt.',
     )
   }
+}
+
+function reportDirectory(ctx: ExtensionContext): void {
+  if (
+    ctx.mode !== 'tui' ||
+    !ctx.hasUI ||
+    ctx.agent.kind !== 'main' ||
+    process.env.HERDR_ENV !== '1'
+  )
+    return
+  // omp guards stdout during the TUI; use its preserved terminal descriptor.
+  const report = `\x1b]7;${pathToFileURL(ctx.sessionManager.getCwd()).href}\x1b\\`
+  const fd = terminalOutputFd()
+  if (fd === null) process.stdout.write(report)
+  else fs.writeSync(fd, report)
 }
 
 class WorktreePlugin {
@@ -144,6 +162,8 @@ class WorktreePlugin {
     this.active = this.herdr
       .move(intent.handoff, move.destination, controller.signal)
       .then((warning) => {
+        // Reporting earlier lets Herdr mistake the source workspace for the new checkout.
+        reportDirectory(ctx)
         ctx.ui.notify(
           warning ??
             `Moved this pane to the Herdr worktree: ${move.destination}`,
@@ -187,6 +207,9 @@ export default function worktrees(pi: ExtensionAPI): void {
       )
       return Promise.resolve()
     },
+  })
+  pi.on('session_start', (_event, ctx) => {
+    reportDirectory(ctx)
   })
   pi.on('input', (event, ctx) => plugin.input(event, ctx))
   pi.on('message_end', (event, ctx) => {

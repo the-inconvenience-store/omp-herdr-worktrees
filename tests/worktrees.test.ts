@@ -1,15 +1,26 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
+import * as fs from 'node:fs'
+import * as terminal from '@oh-my-pi/pi-utils'
 import { destination, host, moveSteps, prepareSteps } from './host.ts'
 
+let terminalOutput = spyOn(process.stdout, 'write')
+let terminalDescriptor = spyOn(terminal, 'terminalOutputFd')
+let directOutput = spyOn(fs, 'writeSync')
 const originalEnv = {
   HERDR_ENV: process.env.HERDR_ENV,
   HERDR_PANE_ID: process.env.HERDR_PANE_ID,
 }
 beforeEach(() => {
+  terminalOutput = spyOn(process.stdout, 'write').mockReturnValue(true)
+  terminalDescriptor = spyOn(terminal, 'terminalOutputFd').mockReturnValue(123)
+  directOutput = spyOn(fs, 'writeSync').mockReturnValue(0)
   process.env.HERDR_ENV = '1'
   process.env.HERDR_PANE_ID = 'w1:p1'
 })
 afterEach(() => {
+  terminalOutput.mockRestore()
+  terminalDescriptor.mockRestore()
+  directOutput.mockRestore()
   for (const [key, value] of Object.entries(originalEnv)) {
     if (value === undefined) delete process.env[key]
     else process.env[key] = value
@@ -27,6 +38,11 @@ test('named /wth delegates creation to /wt and transfers the same terminal', asy
   expect(fixture.calls.filter((args) => args.includes('move'))).toEqual([])
   await fixture.moved()
   expect(fixture.steps).toEqual([])
+  expect(directOutput).toHaveBeenCalledWith(
+    123,
+    '\x1b]7;file:///worktrees/feature%20one\x1b\\',
+  )
+  expect(terminalOutput).not.toHaveBeenCalled()
   expect(fixture.notices.at(-1)).toEqual({
     message: `Moved this pane to the Herdr worktree: ${destination}`,
     level: 'info',
@@ -48,6 +64,41 @@ test.each(['/wt other', '/worktree other', '/move elsewhere', '/wth-other'])(
     expect(await fixture.input(input)).toBeUndefined()
     await fixture.moved()
     expect(fixture.calls).toEqual([])
+    expect(terminalOutput).not.toHaveBeenCalled()
+    expect(directOutput).not.toHaveBeenCalled()
+  },
+)
+
+test('startup repairs terminal cwd when resuming an already-moved session', async () => {
+  const fixture = host()
+  fixture.state.cwd = '/worktrees/feature #one'
+  await fixture.emit('session_start', { type: 'session_start' })
+  expect(directOutput).toHaveBeenCalledWith(
+    123,
+    '\x1b]7;file:///worktrees/feature%20%23one\x1b\\',
+  )
+  expect(fixture.calls).toEqual([])
+})
+
+test('without a private terminal descriptor startup uses the unguarded stdout stream', async () => {
+  terminalDescriptor.mockReturnValue(null)
+  const fixture = host()
+  await fixture.emit('session_start', { type: 'session_start' })
+  expect(terminalOutput).toHaveBeenCalledWith(
+    '\x1b]7;file:///repo%20with%20spaces\x1b\\',
+  )
+  expect(directOutput).not.toHaveBeenCalled()
+})
+
+test.each(['headless', 'subagent', 'outside-herdr'])(
+  'startup in %s does not write terminal controls',
+  async (context) => {
+    const fixture = host()
+    if (context === 'headless') fixture.ctx.hasUI = false
+    if (context === 'subagent') fixture.ctx.agent.kind = 'sub'
+    if (context === 'outside-herdr') delete process.env.HERDR_ENV
+    await fixture.emit('session_start', { type: 'session_start' })
+    expect(terminalOutput).not.toHaveBeenCalled()
   },
 )
 
@@ -244,6 +295,7 @@ test('session-changing input is refused while Herdr transfer is running', async 
   await fixture.input('/wth')
   const transferred = fixture.moved()
   expect(await fixture.input('/wth second')).toEqual({ handled: true })
+  expect(directOutput).not.toHaveBeenCalled()
   gate.resolve()
   await transferred
   expect(

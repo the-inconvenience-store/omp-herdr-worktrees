@@ -6,6 +6,7 @@
       "name": "omp-herdr-worktrees",
       "devDependencies": {
         "@oh-my-pi/pi-coding-agent": "19.6.1",
+        "@oh-my-pi/pi-utils": "19.6.1",
         "@types/bun": "1.4.5",
         "oxlint": "1.98.0",
         "oxlint-tsgolint": "7.0.2009",
@@ -14,6 +15,7 @@
       },
       "peerDependencies": {
         "@oh-my-pi/pi-coding-agent": ">=19.6.1 <20",
+        "@oh-my-pi/pi-utils": ">=19.6.1 <20",
       },
     },
   },
